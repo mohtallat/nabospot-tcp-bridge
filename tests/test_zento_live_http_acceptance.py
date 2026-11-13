@@ -33,6 +33,29 @@ class LiveHTTPAcceptanceTests(unittest.TestCase):
             "physical_execution_enabled": False,
         }
 
+    def test_capability_probe_never_sends_movement(self):
+        with (patch.object(self.app_module, "BRIDGE_API_KEY", "test-bridge-key"),
+              patch.object(self.app_module.zento_provider, "mock_mode", False),
+              patch.object(self.app_module, "read_live_status", return_value=self.live(True)),
+              patch.object(self.app_module, "ipc_request", return_value={
+                  "accepted": True, "code": "capability_status", "transmitted": False,
+                  "physical_execution_enabled": True,
+              }) as probe):
+            response = self.client.get("/barriers/6003791910/0/status", headers=self.headers())
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["physical_execution_enabled"])
+        args, kwargs = probe.call_args
+        self.assertEqual(args[1], {"type": "capability_status", "serial": "6003791910", "address": 0})
+
+    def test_capability_probe_fails_closed(self):
+        with (patch.object(self.app_module, "BRIDGE_API_KEY", "test-bridge-key"),
+              patch.object(self.app_module.zento_provider, "mock_mode", False),
+              patch.object(self.app_module, "read_live_status", return_value=self.live(True)),
+              patch.object(self.app_module, "ipc_request", side_effect=OSError("offline"))):
+            response = self.client.get("/barriers/6003791910/0/status", headers=self.headers())
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["physical_execution_enabled"])
+
     def test_missing_key_rejected(self):
         response = self.client.get(
             "/barriers/6003791910/0/status"

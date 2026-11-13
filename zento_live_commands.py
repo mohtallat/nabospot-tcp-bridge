@@ -45,6 +45,22 @@ class LiveCommandChannel:
         with CommandLedger(self.ledger_path) as ledger:
             return ledger.get(command_id)
 
+    def capability_status(self, request):
+        """Read-only readiness: never reserve, enqueue, or transmit."""
+        denied = {"accepted": False, "code": "invalid_request", "transmitted": False,
+                  "physical_execution_enabled": False}
+        if not isinstance(request, dict) or set(request) != {"type", "serial", "address"}:
+            return denied
+        if (request["type"] != "capability_status" or request["serial"] != self.serial
+                or type(request["address"]) is not int or request["address"] != self.address):
+            return denied
+        snap = self.registry.snapshot(self.identity)
+        ready = (self.enabled and snap["connected"] is True and snap["online"] is True
+                 and type(snap["generation"]) is int
+                 and snap["barrier_state"] in ("open", "closed"))
+        return {"accepted": True, "code": "capability_status", "transmitted": False,
+                "physical_execution_enabled": bool(ready)}
+
     def submit(self, request):
         denied = lambda code: {"accepted": False, "code": code, "transmitted": False}
         if not self.enabled:
@@ -156,7 +172,11 @@ class CommandIPCServer:
                     if peer_uid(self.request) != allowed_uid:
                         response = {"accepted": False, "code": "unauthorized_peer", "transmitted": False}
                     else:
-                        response = channel.submit(read_message(self.request))
+                        request = read_message(self.request)
+                        if isinstance(request, dict) and request.get("type") == "capability_status":
+                            response = channel.capability_status(request)
+                        else:
+                            response = channel.submit(request)
                 except Exception:
                     response = {"accepted": False, "code": "command_channel_error", "transmitted": False}
                 try:

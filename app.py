@@ -336,6 +336,24 @@ def _run_zento_command(gateway_serial: str, rs485_address: int, command: str, co
 
 
 
+def _physical_command_ready(gateway_serial, rs485_address, live):
+    """Fail-closed, non-actuating capability probe; not proof of movement."""
+    if zento_provider.mock_mode or live.get("online") is not True or live.get("connected") is not True:
+        return False
+    if live.get("barrier_state") not in ("open", "closed"):
+        return False
+    try:
+        response = ipc_request("/run/nabospot-zento/commands.sock", {
+            "type": "capability_status", "serial": gateway_serial, "address": rs485_address,
+        }, timeout=1.0)
+    except (OSError, TimeoutError, ValueError, RuntimeError):
+        return False
+    return (isinstance(response, dict) and response.get("accepted") is True
+            and response.get("code") == "capability_status"
+            and response.get("transmitted") is False
+            and response.get("physical_execution_enabled") is True)
+
+
 @http_app.get("/barriers/integration/status")
 def get_zento_integration_status(
     x_bridge_key: str | None = Header(default=None),
@@ -354,6 +372,11 @@ def get_zento_integration_status(
     result["barrier_state"] = live["barrier_state"]
     result["last_seen_at"] = live["last_seen_at"]
     result["live_status_source"] = live["status_source"]
+    ready = _physical_command_ready("6003791910", 0, live)
+    result["physical_execution_enabled"] = ready
+    if not zento_provider.mock_mode:
+        result["bridge_mode"] = "live_adapter"
+        result["command_execution"] = "ready" if ready else "disabled"
 
     return result
 
@@ -370,6 +393,8 @@ def get_barrier_status(
         gateway_serial,
         rs485_address,
     )
+
+    ready = _physical_command_ready(gateway_serial, rs485_address, live)
 
     return {
         "success": True,
@@ -388,7 +413,7 @@ def get_barrier_status(
         "last_command_at": None,
         "status_source": live["status_source"],
         "live_status_available": live["live_status_available"],
-        "physical_execution_enabled": False,
+        "physical_execution_enabled": ready,
     }
 
 
