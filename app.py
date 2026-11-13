@@ -457,7 +457,24 @@ def query_barrier_status(
     x_bridge_key: str | None = Header(default=None),
 ):
     require_bridge_key(x_bridge_key)
-    return _run_zento_command(gateway_serial, rs485_address, "status")
+
+    live = read_live_status(gateway_serial, rs485_address)
+    if not live["live_status_available"] or not live["online"]:
+        raise HTTPException(
+            status_code=503,
+            detail="Live barrier status unavailable.",
+        )
+
+    return {
+        "success": True,
+        "provider": "zento",
+        "gateway_serial": gateway_serial,
+        "rs485_address": rs485_address,
+        "command": "status",
+        "status": "accepted",
+        "mock": False,
+        **live,
+    }
 
 if __name__ == "__main__":
     tcp_thread = threading.Thread(target=start_server, daemon=True)
