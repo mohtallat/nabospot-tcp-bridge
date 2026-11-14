@@ -310,7 +310,7 @@ def _run_zento_command(gateway_serial: str, rs485_address: int, command: str, co
                     "type": "movement", "serial": gateway_serial,
                     "address": rs485_address, "command": command,
                     "command_id": command_id,
-                }, timeout=13.0)
+                }, timeout=28.0)
             except (OSError, TimeoutError, ValueError) as exc:
                 raise HTTPException(status_code=503, detail="Command outcome uncertain; do not automatically retry") from exc
             if result.get("code") == "duplicate":

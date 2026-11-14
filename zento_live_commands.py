@@ -101,7 +101,7 @@ class LiveCommandChannel:
             pending = Pending(command_id, command, snap["generation"])
             self.inflight = True
             self.queue.put(pending)
-        if not pending.finished.wait(timeout=12):
+        if not pending.finished.wait(timeout=25):
             # The owning worker may still execute; never imply safe retry.
             return {"accepted": True, "code": "outcome_unknown", "transmitted": False, "command_id": command_id}
         return pending.result
@@ -167,7 +167,7 @@ class CommandIPCServer:
             allow_reuse_address = False
         class Handler(socketserver.BaseRequestHandler):
             def handle(self):
-                self.request.settimeout(14)
+                self.request.settimeout(30)
                 try:
                     if peer_uid(self.request) != allowed_uid:
                         response = {"accepted": False, "code": "unauthorized_peer", "transmitted": False}

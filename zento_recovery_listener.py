@@ -149,7 +149,7 @@ COMMAND_CHANNEL = None
 
 def confirm_after_command(conn, parser, identity, generation, expected_state):
     """Observe independent controller status; do not treat a socket write as success."""
-    deadline = time.monotonic() + 6.0
+    deadline = time.monotonic() + 20.0
     while time.monotonic() < deadline and REGISTRY.active(identity, generation):
         conn.sendall(build_frame("status", address=RS485_ADDRESS))
         until = min(deadline, time.monotonic() + RESPONSE_TIMEOUT)
@@ -203,7 +203,14 @@ def poll_session(conn, identity, generation):
                     LOG.warning("invalid status identity=%s error=%s", identity, exc)
                     continue
                 if REGISTRY.record_status(identity, generation, state):
-                    LOG.info("[ZENTO STATUS] identity=%s state=%s time=%s", identity, state, utc_now())
+                    LOG.info(
+                        "[ZENTO STATUS] identity=%s state=%s raw_code=0x%02X frame=%s time=%s",
+                        identity,
+                        state,
+                        frame.status_code,
+                        frame.raw.hex(" ").upper(),
+                        utc_now(),
+                    )
                 received = True
             if received:
                 break
