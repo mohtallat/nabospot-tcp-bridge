@@ -163,7 +163,7 @@ def confirm_after_command(conn, parser, identity, generation, expected_state):
             for frame in parser.feed(data):
                 if frame.address != RS485_ADDRESS or frame.command != 0x0A or len(frame.payload) < 2:
                     continue
-                state = decode_status(frame, reversed_direction=True)
+                state = decode_status(frame, reversed_direction=False)
                 REGISTRY.record_status(identity, generation, state)
                 if expected_state is not None and state == expected_state:
                     return True
@@ -198,7 +198,7 @@ def poll_session(conn, identity, generation):
                 if frame.address != RS485_ADDRESS or frame.command != 0x0A or len(frame.payload) < 2:
                     continue
                 try:
-                    state = decode_status(frame, reversed_direction=True)
+                    state = decode_status(frame, reversed_direction=False)
                 except (ValueError, ZentoProtocolError) as exc:
                     LOG.warning("invalid status identity=%s error=%s", identity, exc)
                     continue

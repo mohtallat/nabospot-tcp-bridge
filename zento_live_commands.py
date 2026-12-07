@@ -134,7 +134,7 @@ class LiveCommandChannel:
             # From here on, any failure is outcome_unknown, never an automatic retry.
             transmitted = False
             try:
-                conn.sendall(build_frame(pending.command, address=self.address, reversed_direction=True))
+                conn.sendall(build_frame(pending.command, address=self.address, reversed_direction=False))
                 transmitted = True
                 expected = "open" if pending.command == "open" else "closed" if pending.command == "close" else None
                 confirmed = receive_status(conn, parser, expected) if expected else False

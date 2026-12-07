@@ -47,7 +47,7 @@ class LiveCommandTests(unittest.TestCase):
         self.assertTrue(self.channel.process_one(sock,'pilot',2,None,lambda c,p,expected: True))
         thread.join(2)
         self.assertFalse(thread.is_alive())
-        self.assertEqual(sock.sent,[build_frame('close',address=0,reversed_direction=True)])
+        self.assertEqual(sock.sent,[build_frame('close',address=0,reversed_direction=False)])
         self.assertEqual(result[0]['code'],'status_confirmed')
         self.assertEqual(self.channel.submit(self.request)['code'],'duplicate')
         self.assertEqual(len(sock.sent),1)
